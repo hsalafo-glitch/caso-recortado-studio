@@ -30,6 +30,10 @@
   #touch .tb.on{background:rgba(255,210,63,.55)}
   #tL{left:16px}#tR{left:102px}
   #tG{right:16px;bottom:100px!important}#tB{right:16px}#tH{right:102px;font-size:15px!important}
+  #tP,#tM{right:8px;width:44px!important;height:44px!important;font-size:18px!important;bottom:auto!important}
+  #tP{top:124px}#tM{top:174px}
+  @media(min-width:640px){#tP{top:176px}#tM{top:226px}}
+  body.touch .kb{display:none} body:not(.touch) .tc{display:none}
   #tC{right:16px;bottom:186px!important;width:52px!important;height:52px!important;font-size:20px!important}
 </style>
 </head>
@@ -42,11 +46,12 @@
     <h1>MULTA<br>MÁXIMA</h1>
     <div class="sub">Reparte paquetes por la ciudad. Conduce fatal.<br>Tus multas son tus puntos… y la policía lo sabe.</div>
     <div class="rules">
-      <b>Mover:</b> <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> o <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> &nbsp; <b>Freno de mano:</b> <kbd>Espacio</kbd><br>
-      <b>Cámara:</b> <kbd>C</kbd> &nbsp; <b>Pausa:</b> <kbd>P</kbd> &nbsp; <b>Silenciar:</b> <kbd>M</kbd><br>
-      📦 Recoge el paquete (azul) y llévalo a su destino (verde). Cada entrega te da tiempo extra y un arreglo rápido.<br>
+      <span class="kb"><b>Mover:</b> <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> o <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> &nbsp; <b>Freno de mano:</b> <kbd>Espacio</kbd><br>
+      <b>Cámara:</b> <kbd>C</kbd> &nbsp; <b>Pausa:</b> <kbd>P</kbd> &nbsp; <b>Silenciar:</b> <kbd>M</kbd><br></span>
+      <span class="tc"><b>Botones:</b> ▲ acelera, ▼ frena y marcha atrás, ◀ ▶ giran, FRENO derrapa. Arriba a la derecha: ⏸ pausa y 🔊 sonido. 🎥 cambia la cámara.<br></span>
+      📦 Recoge el paquete (azul) y llévalo a la bandera (verde). Al entregar, las multas de ese viaje <b>valen el doble</b>, ganas tiempo y te arreglan el coche.<br>
       🚨 Velocidad, sentido contrario, aceras, derrapes, choques… todo suma, y si haces varias a la vez se multiplica.<br>
-      🚓 Cuantas más multas, más estrellas de búsqueda y más patrullas. Si te paras con una patrulla al lado, te detienen. Si las pierdes de vista un rato, se olvidan de ti.
+      🚓 Cuantas más multas, más estrellas de búsqueda y más patrullas. Si te paras con una patrulla al lado, te detienen. Para despistarlas: sal de su vista y conduce sin cometer infracciones unos segundos.
     </div>
     <button class="big" id="btnStart" disabled>Cargando…</button>
     <div class="rec" id="recMenu"></div>
@@ -79,6 +84,8 @@
   <div class="tb" id="tB" data-k="down">▼</div>
   <div class="tb" id="tH" data-k="hb">FRENO</div>
   <div class="tb" id="tC" data-k="cam">🎥</div>
+  <div class="tb" id="tP" data-k="pause" aria-label="Pausa">⏸</div>
+  <div class="tb" id="tM" data-k="mute" aria-label="Silenciar">🔊</div>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -196,10 +203,10 @@ addEventListener('keyup',e=>{ if(KEYS[e.code]){ input[KEYS[e.code]]=false; e.pre
 addEventListener('blur',()=>{ for(const k in input) input[k]=false; if(state==='play') setPause(true); });
 document.addEventListener('visibilitychange',()=>{ if(document.hidden&&state==='play') setPause(true); });
 const isTouch=('ontouchstart' in window)||matchMedia('(pointer:coarse)').matches;
-if(isTouch){ document.getElementById('touch').classList.remove('hidden');
+if(isTouch){ document.body.classList.add('touch'); document.getElementById('touch').classList.remove('hidden');
   document.querySelectorAll('#touch .tb').forEach(el=>{ const k=el.dataset.k;
-    const on=e=>{ e.preventDefault(); initAudio(); if(k==='cam'){ camMode=(camMode+1)%2; return; } input[k]=true; el.classList.add('on'); };
-    const off=e=>{ e.preventDefault(); if(k==='cam') return; input[k]=false; el.classList.remove('on'); };
+    const on=e=>{ e.preventDefault(); initAudio(); if(k==='cam'){ camMode=(camMode+1)%2; return; } if(k==='pause'){ if(state==='play') setPause(true); else if(state==='pause') setPause(false); return; } if(k==='mute'){ toggleMute(); el.textContent=muted?'🔇':'🔊'; return; } input[k]=true; el.classList.add('on'); };
+    const off=e=>{ e.preventDefault(); if(k==='cam'||k==='pause'||k==='mute') return; input[k]=false; el.classList.remove('on'); };
     el.addEventListener('pointerdown',on); el.addEventListener('pointerup',off); el.addEventListener('pointercancel',off); el.addEventListener('pointerleave',off);
   }); }
 
@@ -356,8 +363,8 @@ function dropMesh(b){ if(b.mesh){ scene.remove(b.mesh); b.mesh=null; } }
 
 // ================= Estado de juego =================
 let state='menu', car=null, traffic=[], police=[], props=[], parts=[], popups=[], log=[], LIVE={};
-let total=0, timeLeft=60, deliveries=0, job=null, msg=null, mult=1, shake=0, gameT=0, wallCd=0, bestMult=1;
-let heat=0, seenT=0, stars=0, lastStars=0, maxStars=0, bust=0, nearestCop=1e9, copsWrecked=0, skidN=0, policeT=0;
+let bestTip=0, total=0, timeLeft=60, deliveries=0, job=null, msg=null, mult=1, shake=0, gameT=0, wallCd=0, bestMult=1;
+let lastSeen={x:0,y:0}, routeStart=0, tut=-1, heat=0, seenT=0, stars=0, lastStars=0, maxStars=0, bust=0, nearestCop=1e9, copsWrecked=0, skidN=0, policeT=0;
 const STAR_T=[250,900,2200,4500,8000];
 const cam={yaw:0,x:0,y:0,z:0};
 const TCOL=['#e8e8e8','#3c6fd1','#d14b3c','#2f9e5b','#8a5cc9','#2b2f38','#e07b39','#5fc4d6','#9aa3ad'];
@@ -384,7 +391,7 @@ function spawnPolice(){
     const i=Math.floor(Math.random()*(N+1)), j=Math.floor(Math.random()*(N+1)), x=nodeC(i), y=nodeC(j), d=Math.hypot(x-car.x,y-car.y);
     if(d<650||d>1150) continue;
     if(police.some(p=>Math.hypot(p.x-x,p.y-y)<100)) continue;
-    const p=makeCar(x,y,Math.atan2(car.y-y,car.x-x),'#1c1f26','car'); Object.assign(p,{police:true,stuck:0,rev:0,tn:null,reTn:0,hitCd:0,since:0,giveUp:false,dead:false});
+    const p=makeCar(x,y,Math.atan2(car.y-y,car.x-x),'#1c1f26','car'); Object.assign(p,{goal:{x:lastSeen.x,y:lastSeen.y},goalFrom:lastSeen,police:true,stuck:0,rev:0,tn:null,reTn:0,hitCd:0,since:0,giveUp:false,dead:false});
     p.mesh=buildCarMesh(p); police.push(p); return;
   }
 }
@@ -414,11 +421,12 @@ function newWorld(seed){
 }
 function startGame(){
   initAudio(); newWorld((Math.random()*1e9)|0);
-  popups=[]; log=[]; LIVE={}; total=0; timeLeft=60; deliveries=0; mult=1; bestMult=1; shake=0; gameT=0; wallCd=0;
-  heat=0; seenT=0; stars=0; lastStars=0; maxStars=0; bust=0; copsWrecked=0; policeT=0; nearestCop=1e9;
+  popups=[]; log=[]; LIVE={}; total=0; timeLeft=60; deliveries=0; bestTip=0; mult=1; bestMult=1; shake=0; gameT=0; wallCd=0;
+  heat=0; seenT=0; lastSeen={x:car.x,y:car.y}; routeStart=0; stars=0; lastStars=0; maxStars=0; bust=0; copsWrecked=0; policeT=0; nearestCop=1e9;
   for(let n=0;n<30;n++){ const t={}; if(spawnTraffic(t,220,1500)) traffic.push(t); }
   job={stage:'pick',...roadSpot(350,800)};
-  msg={txt:'¡Recoge el primer paquete!',t:0};
+  let done=false; try{ done=!!localStorage.getItem('multaMaximaTut'); }catch(e){}
+  tut=done?-1:0; msg=done?{txt:'¡Recoge el primer paquete!',t:0}:null;
   cam.yaw=car.a; snapCam();
   state='play'; for(const id of ['menu','over','pause']) document.getElementById(id).classList.add('hidden');
 }
@@ -430,18 +438,19 @@ function endGame(reason){
   document.getElementById('ovReason').textContent=reason;
   document.getElementById('ovTotal').textContent=eur(tot);
   document.getElementById('ovTitle').textContent='Título: '+titles.find(t=>tot<t[0])[1];
-  document.getElementById('ovStats').innerHTML=`📦 Entregas: <b>${deliveries}</b> &nbsp; 🔥 Combo máximo: <b>x${bestMult.toFixed(1)}</b><br>⭐ Búsqueda máxima: <b>${maxStars}</b> &nbsp; 🚓 Patrullas destrozadas: <b>${copsWrecked}</b><br>`+
+  document.getElementById('ovStats').innerHTML=`📦 Entregas: <b>${deliveries}</b> (mejor: ${eur(bestTip)}) &nbsp; 🔥 Combo máximo: <b>x${bestMult.toFixed(1)}</b><br>⭐ Búsqueda máxima: <b>${maxStars}</b> &nbsp; 🚓 Patrullas destrozadas: <b>${copsWrecked}</b><br>`+
     (rec?'<span class="newrec">¡NUEVO RÉCORD!</span>':`Récord: <b>${eur(best)}</b>`);
   document.getElementById('over').classList.remove('hidden');
 }
+function spot(){ seenT=0; lastSeen={x:car.x,y:car.y}; }
 function fineOnce(label,amt,x,y){
-  amt=Math.round(amt*mult); if(amt<=0) return; total+=amt; heat+=amt*0.6;
+  amt=Math.round(amt*mult); if(amt<=0) return; total+=amt; if(tut<0||tut>=2) heat+=amt*0.6; if(stars>0) spot();
   log.unshift({label,amt,t:0}); if(log.length>7) log.pop();
   popups.push({x:x??car.x,y:y??car.y,txt:'+'+eur(amt),t:0,c:'#ff6b4a'});
 }
 function fineCont(key,label,rate,dt){
   let L=LIVE[key]; if(!L) L=LIVE[key]={label,amt:0,idle:0,active:false};
-  L.idle=0; L.active=true; const a=rate*dt*mult; L.amt+=a; total+=a; heat+=a*0.6;
+  L.idle=0; L.active=true; const a=rate*dt*mult; L.amt+=a; total+=a; if(tut<0||tut>=2) heat+=a*0.6; if(stars>0) spot();
 }
 function flushLive(dt){
   let n=0;
@@ -498,11 +507,11 @@ function wrongWay(){
   return false;
 }
 // ---- IA de la policía: sigue la cuadrícula de calles hasta verte, y entonces va a por ti ----
-function chooseNode(p){
-  const pn=nearestNode(p.x,p.y), cn=nearestNode(car.x,car.y), b=bandsOf(p.x,p.y);
+function chooseNode(p,gx,gy){
+  const pn=nearestNode(p.x,p.y), cn=nearestNode(gx,gy), b=bandsOf(p.x,p.y);
   if(Math.hypot(nodeC(pn.i)-p.x,nodeC(pn.j)-p.y)>70){
-    if(b.h>=0&&b.v<0){ const f=(p.x-ROAD/2)/CELL; return {i:clamp(car.x>p.x?Math.ceil(f):Math.floor(f),0,N),j:b.h}; }
-    if(b.v>=0&&b.h<0){ const f=(p.y-ROAD/2)/CELL; return {i:b.v,j:clamp(car.y>p.y?Math.ceil(f):Math.floor(f),0,N)}; }
+    if(b.h>=0&&b.v<0){ const f=(p.x-ROAD/2)/CELL; return {i:clamp(gx>p.x?Math.ceil(f):Math.floor(f),0,N),j:b.h}; }
+    if(b.v>=0&&b.h<0){ const f=(p.y-ROAD/2)/CELL; return {i:b.v,j:clamp(gy>p.y?Math.ceil(f):Math.floor(f),0,N)}; }
     return pn;
   }
   const di=cn.i-pn.i, dj=cn.j-pn.j; if(!di&&!dj) return null;
@@ -510,15 +519,18 @@ function chooseNode(p){
 }
 function updatePolice(p,dt){
   if(p.dead) return updateLoose(p,dt);
-  const dx=car.x-p.x, dy=car.y-p.y, d=Math.hypot(dx,dy), pb=bandsOf(p.x,p.y), cb=bandsOf(car.x,car.y);
+  const known=seenT<0.6;
+  if(!known&&Math.hypot(p.goal.x-p.x,p.goal.y-p.y)<80){ const n=nearestNode(lastSeen.x,lastSeen.y); p.goal={x:nodeC(clamp(n.i+Math.floor(rand(-2,3)),0,N)),y:nodeC(clamp(n.j+Math.floor(rand(-2,3)),0,N))}; p.tn=null; }
+  if(known) p.goal={x:car.x,y:car.y}; else if(p.goalFrom!==lastSeen){ p.goal={x:lastSeen.x,y:lastSeen.y}; p.goalFrom=lastSeen; p.tn=null; }
+  const gx=p.goal.x, gy=p.goal.y, dx=gx-p.x, dy=gy-p.y, d=Math.hypot(dx,dy), pb=bandsOf(p.x,p.y), cb=bandsOf(gx,gy);
   const spd=Math.hypot(p.vx,p.vy), inp={up:true,down:false,left:false,right:false,hb:false};
   p.since+=dt;
   if(p.giveUp){ inp.up=false; inp.down=spd>20; driveCar(p,inp,dt,1); return collideWorld(p); }
   const direct=d<230||(pb.h>=0&&pb.h===cb.h)||(pb.v>=0&&pb.v===cb.v);
-  let tx=car.x, ty=car.y;
-  if(direct){ const lead=Math.min(0.45,d/800); tx=car.x+car.vx*lead; ty=car.y+car.vy*lead; p.tn=null; }
+  let tx=gx, ty=gy;
+  if(direct){ if(known){ const lead=Math.min(0.45,d/800); tx=car.x+car.vx*lead; ty=car.y+car.vy*lead; } p.tn=null; }
   else { p.reTn-=dt;
-    if(!p.tn||p.reTn<=0||Math.hypot(nodeC(p.tn.i)-p.x,nodeC(p.tn.j)-p.y)<45){ p.tn=chooseNode(p); p.reTn=1.2; }
+    if(!p.tn||p.reTn<=0||Math.hypot(nodeC(p.tn.i)-p.x,nodeC(p.tn.j)-p.y)<45){ p.tn=chooseNode(p,gx,gy); p.reTn=1.2; }
     if(p.tn){ tx=nodeC(p.tn.i); ty=nodeC(p.tn.j); } }
   const diff=angN(Math.atan2(ty-p.y,tx-p.x)-p.a), ad=Math.abs(diff);
   if(p.rev>0){ p.rev-=dt; inp.up=false; inp.down=true; if(diff>0) inp.left=true; else inp.right=true; }
@@ -536,12 +548,13 @@ function updatePolice(p,dt){
 
 // ================= Actualización =================
 function update(dt){
-  gameT+=dt; timeLeft-=dt; wallCd-=dt;
+  gameT+=dt; if(tut<0||tut>=2) timeLeft-=dt; wallCd-=dt;
   if(timeLeft<=0){ timeLeft=0; endGame('¡Se acabó el tiempo!'); return; }
   const {vl}=driveCar(car,input,dt,1), spd=Math.hypot(car.vx,car.vy);
+  if(tut===0&&spd>200) tut=1;
   const hw=collideWorld(car);
   if(hw.imp>110){
-    car.hp-=(hw.imp-110)*0.07; shake=Math.min(14,hw.imp*0.025); sfxCrash(hw.imp); sparks(hw.x,hw.y,Math.min(25,hw.imp/20));
+    car.hp-=Math.max(0,hw.imp-140)*0.04; shake=Math.min(14,hw.imp*0.025); sfxCrash(hw.imp); sparks(hw.x,hw.y,Math.min(25,hw.imp/20));
     if(hw.imp>150&&wallCd<=0){ wallCd=0.5;
       if(hw.what==='wall') fineOnce('Daños a fachada',hw.imp*0.4,hw.x,hw.y);
       else if(hw.what==='tree'){ fineOnce('Agresión a un árbol',60,hw.x,hw.y); debris(hw.x,hw.y,10,'#3f8a3a'); }
@@ -555,7 +568,7 @@ function update(dt){
     if(d>1900||t.x<-40||t.y<-40||t.x>W+40||t.y>W+40){ spawnTraffic(t,1200,1800); continue; }
     const h=collideCars(car,t);
     if(h){ if(h.imp>25) t.loose=true; if(t.close) t.closeHit=true;
-      if(h.imp>60){ car.hp-=(h.imp-60)*0.05; shake=Math.min(12,h.imp*0.025); sparks(h.x,h.y,Math.min(22,h.imp/18));
+      if(h.imp>60){ car.hp-=Math.max(0,h.imp-80)*0.03; shake=Math.min(12,h.imp*0.025); sparks(h.x,h.y,Math.min(22,h.imp/18));
         if(t.hitCd<=0){ t.hitCd=0.8; sfxCrash(h.imp); fineOnce('Colisión con vehículo',100+h.imp*0.5,h.x,h.y); debris(h.x,h.y,6,t.color); } } }
     if(!t.loose){
       if(d<95){ t.close=true; t.minD=Math.min(t.minD,d); t.closeSpd=Math.max(t.closeSpd,spd); }
@@ -565,20 +578,20 @@ function update(dt){
     const h=collideCars(a,b); if(h&&h.imp>30){ a.loose=b.loose=true; if(h.imp>120) sparks(h.x,h.y,6); } }
   // policía
   stars=STAR_T.filter(t=>heat>=t).length; maxStars=Math.max(maxStars,stars);
-  if(stars>lastStars){ msg={txt:'¡La policía te busca! '+'★'.repeat(stars),t:0}; seenT=0; }
+  if(stars>lastStars){ msg={txt:'¡La policía te busca! '+'★'.repeat(stars),t:0}; spot(); }
   if(lastStars>0&&stars===0) msg={txt:'Has despistado a la policía',t:0};
   lastStars=stars;
   policeT-=dt;
   const active=police.filter(p=>!p.dead&&!p.giveUp);
-  if(active.length<stars&&policeT<=0){ spawnPolice(); policeT=2.5; }
+  if(active.length<stars&&policeT<=0&&seenT<2){ spawnPolice(); policeT=2.5; }
   if(active.length>stars){ active.sort((a,b)=>Math.hypot(b.x-car.x,b.y-car.y)-Math.hypot(a.x-car.x,a.y-car.y))[0].giveUp=true; }
-  nearestCop=1e9; let copsClose=false;
+  nearestCop=1e9; let copsClose=false, copSees=false;
   for(const p of police){
     p.hitCd-=dt; const hw2=updatePolice(p,dt), d=Math.hypot(p.x-car.x,p.y-car.y);
     if(hw2&&hw2.imp>200&&!p.dead){ p.hp-=(hw2.imp-200)*0.08; sparks(hw2.x,hw2.y,8); }
-    if(!p.dead&&!p.giveUp){ nearestCop=Math.min(nearestCop,d); if(d<90&&spd<90) copsClose=true; }
+    if(!p.dead&&!p.giveUp){ nearestCop=Math.min(nearestCop,d); if(d<90&&spd<90) copsClose=true; const pb=bandsOf(p.x,p.y), cb=bandsOf(car.x,car.y); if(d<250||(d<700&&((pb.h>=0&&pb.h===cb.h)||(pb.v>=0&&pb.v===cb.v)))) copSees=true; }
     const h=collideCars(car,p);
-    if(h&&h.imp>60){ car.hp-=(h.imp-60)*0.045; shake=Math.min(12,h.imp*0.025); sparks(h.x,h.y,Math.min(22,h.imp/18));
+    if(h&&h.imp>60){ car.hp-=Math.max(0,h.imp-80)*0.025; shake=Math.min(12,h.imp*0.025); sparks(h.x,h.y,Math.min(22,h.imp/18));
       if(!p.dead){ p.hp-=(h.imp-60)*0.12; if(p.hitCd<=0&&h.imp>90){ p.hitCd=0.8; sfxCrash(h.imp); fineOnce('Embestir a un coche patrulla',200+h.imp*0.6,h.x,h.y); } } }
     for(const t of traffic){ const h2=collideCars(p,t); if(h2&&h2.imp>25){ t.loose=true; if(h2.imp>120){ sparks(h2.x,h2.y,6); p.hp-=(h2.imp-120)*0.06; } } }
     if(!p.dead&&p.hp<=0){ p.dead=true; p.w+=rand(-3,3); copsWrecked++; fineOnce('Destrozar un coche patrulla',500,p.x,p.y); sparks(p.x,p.y,30); sfxCrash(700); msg={txt:'¡Patrulla fuera de combate!',t:0}; }
@@ -586,11 +599,11 @@ function update(dt){
   }
   for(let i=0;i<police.length;i++) for(let j=i+1;j<police.length;j++) collideCars(police[i],police[j]);
   police=police.filter(p=>{ const d=Math.hypot(p.x-car.x,p.y-car.y), gone=((p.giveUp||p.dead)&&d>800)||d>2200; if(gone) dropMesh(p); return !gone; });
-  if(nearestCop<650) seenT=0; else seenT+=dt;
-  if(seenT>5) heat=Math.max(0,heat*Math.exp(-0.25*dt)-6*dt);
+  if(copSees) spot(); else seenT+=dt;
+  if(seenT>3) heat=Math.max(0,heat*Math.exp(-0.5*dt)-30*dt);
   if(stars>0&&nearestCop<700&&spd>150) fineCont('huida','Huir de la policía',25*stars,dt);
   if(copsClose) bust+=dt; else bust=Math.max(0,bust-dt*0.8);
-  if(bust>=2.2){ endGame('¡Te ha detenido la policía!'); return; }
+  if(bust>=3){ endGame('¡Te ha detenido la policía!'); return; }
   // objetos
   const movers=[car,...traffic,...police];
   for(const p of props){
@@ -633,10 +646,12 @@ function update(dt){
   if(car.hp<45&&Math.random()<(45-car.hp)/45*0.6) smoke(car.x+Math.cos(car.a)*16,car.y+Math.sin(car.a)*16,12,car.hp<20?'#3a3a3a':'#8a8a8a');
   // entregas
   if(job&&Math.hypot(job.x-car.x,job.y-car.y)<52){
-    if(job.stage==='pick'){ job={stage:'drop',...roadSpot(1100,2600)}; msg={txt:'¡Paquete recogido! Llévalo al punto verde',t:0}; sfxTone([660,880],0.1); }
-    else { deliveries++; const bonus=Math.round(14+Math.random()*4); timeLeft+=bonus; car.hp=Math.min(100,car.hp+15);
-      msg={txt:`¡Entregado! +${bonus} s y un apaño con cinta americana`,t:0}; sfxTone([523,659,784,1046],0.11);
-      popups.push({x:car.x,y:car.y,txt:'+'+bonus+' s',t:0,c:'#5be37d'}); job={stage:'pick',...roadSpot(350,900)}; }
+    if(job.stage==='pick'){ job={stage:'drop',...roadSpot(1100,2600)}; routeStart=total; msg={txt:'¡Paquete recogido! Las multas de este viaje valdrán el doble',t:0}; sfxTone([660,880],0.1); if(tut===1) tut=2; }
+    else { deliveries++; const bonus=Math.round(14+Math.random()*4); timeLeft+=bonus; car.hp=Math.min(100,car.hp+20);
+      const tip=Math.round(100+(total-routeStart)); total+=tip; bestTip=Math.max(bestTip,tip); log.unshift({label:'Entrega: viaje x2 + propina',amt:tip,t:0}); if(log.length>7) log.pop();
+      msg={txt:`¡Entregado! +${eur(tip)} y +${bonus} s`,t:0}; sfxTone([523,659,784,1046],0.11);
+      if(tut===2){ tut=3; try{ localStorage.setItem('multaMaximaTut','1'); }catch(e){} msg={txt:'¡Tutorial completado! Ahora, a por el récord',t:0}; }
+      popups.push({x:car.x,y:car.y,txt:'+'+eur(tip),t:0,c:'#5be37d'}); job={stage:'pick',...roadSpot(350,900)}; }
   }
   if(car.hp<=0){ car.hp=0; sparks(car.x,car.y,40); sfxCrash(800); endGame('¡Coche siniestro total!'); return; }
   // partículas
@@ -708,19 +723,24 @@ function drawHUD(){
   hx.setTransform(DPR,0,0,DPR,0,0); hx.clearRect(0,0,VW,VH);
   if(state==='menu'||!car) return;
   const spd=Math.hypot(car.vx,car.vy), kmh=Math.round(spd*PX2KMH);
-  const narrow=VW<640, ty0=narrow?124:10, msgY=narrow?230:118, logY=narrow?270:124, logMax=narrow?3:7, ms=narrow?100:150;
+  const narrow=VW<640, ty0=narrow?124:10, msgY=narrow?250:136, logY=narrow?290:124, logMax=narrow?3:7, ms=narrow?100:150;
   hx.textAlign='center'; hx.textBaseline='middle'; hx.font='bold 17px system-ui,sans-serif';
   for(const p of popups){ const s=toScreen(p.x,40+p.t*30,p.y); if(!s) continue; hx.globalAlpha=clamp(1.2-p.t,0,1); hx.fillStyle='#000'; hx.fillText(p.txt,s.x+1.5,s.y+1.5); hx.fillStyle=p.c; hx.fillText(p.txt,s.x,s.y); }
   hx.globalAlpha=1;
   // total, estrellas y distancia
   hx.textBaseline='top';
-  hx.fillStyle='rgba(20,22,30,.78)'; rr(VW/2-140,ty0,280,98,12); hx.fill();
+  hx.fillStyle='rgba(20,22,30,.78)'; rr(VW/2-140,ty0,280,stars>0?118:98,12); hx.fill();
   hx.fillStyle='#9aa3b5'; hx.font='bold 12px system-ui,sans-serif'; hx.fillText('MULTAS ACUMULADAS',VW/2,ty0+6);
   hx.fillStyle='#ff6b4a'; hx.font='800 28px system-ui,sans-serif'; hx.fillText(eur(total),VW/2,ty0+22);
   hx.font='22px system-ui,sans-serif';
   for(let i=0;i<5;i++){ const on=i<stars; hx.fillStyle=on?(nearestCop<700&&Math.floor(gameT*5)%2?'#ff5a5a':'#ffd23f'):'rgba(255,255,255,.18)'; hx.fillText('★',VW/2-48+i*24,ty0+54); }
   if(job){ const d=Math.hypot(job.x-car.x,job.y-car.y); hx.font='bold 13px system-ui,sans-serif'; hx.fillStyle=job.stage==='pick'?'#4cc9f0':'#5be37d';
-    hx.fillText((job.stage==='pick'?'📦 Recoger a ':'🏁 Entregar a ')+(d>=1000?(d/1000).toFixed(1).replace('.',',')+' km':Math.round(d/10)*10+' m'),VW/2,ty0+79); }
+    hx.fillText((job.stage==='pick'?'📦 Recoger a ':'🏁 Entregar a ')+(d>=1000?(d/1000).toFixed(1).replace('.',',')+' km':Math.round(d/10)*10+' m')+(job.stage==='drop'?' · viaje '+eur(total-routeStart)+' ×2':''),VW/2,ty0+79); }
+  if(stars>0){ const seen=seenT<0.6; hx.font='bold 13px system-ui,sans-serif'; hx.fillStyle=seen?'#ff8a8a':'#9ad0ff';
+    hx.fillText(seen?'🚨 Te están viendo':'👀 Te han perdido: sin infracciones '+Math.max(0,Math.ceil(3-seenT))+' s',VW/2,ty0+100); }
+  if(tut>=0&&tut<3){ const T=isTouch?['Mantén ▲ para acelerar','Gira con ◀ ▶ y sigue la flecha azul hasta el paquete','Lleva el paquete a la bandera verde: las multas del viaje valen el doble']:['Mantén ↑ o W para acelerar','Gira con ← → y sigue la flecha azul hasta el paquete','Lleva el paquete a la bandera verde: las multas del viaje valen el doble'];
+    const txt='Paso '+(tut+1)+' de 3 · '+T[tut]; hx.font=(narrow?'800 14px':'800 18px')+' system-ui,sans-serif'; const w=Math.min(VW-20,hx.measureText(txt).width+30), y=narrow?Math.round(VH*0.6):Math.round(VH/2-140);
+    hx.fillStyle='rgba(255,210,63,.95)'; rr(VW/2-w/2,y,w,narrow?30:36,10); hx.fill(); hx.fillStyle='#2a2410'; hx.fillText(txt,VW/2,y+(narrow?7:8),VW-36); }
   // panel izquierdo
   hx.textAlign='left'; hx.fillStyle='rgba(20,22,30,.78)'; rr(10,10,180,104,12); hx.fill();
   hx.font='800 26px system-ui,sans-serif'; hx.fillStyle=timeLeft<10&&Math.floor(gameT*4)%2?'#ff6b4a':'#fff'; hx.fillText('⏱ '+Math.ceil(timeLeft)+' s',20,18);
@@ -744,7 +764,7 @@ function drawHUD(){
   // detención
   if(bust>0){ const bw=Math.min(300,VW-40), bx=VW/2-bw/2, byy=VH/2+60;
     hx.fillStyle='rgba(20,22,30,.85)'; rr(bx-8,byy-26,bw+16,48,10); hx.fill(); hx.fillStyle='#ff5a5a'; hx.font='900 15px system-ui,sans-serif'; hx.fillText('¡DETENCIÓN! Muévete',VW/2,byy-21);
-    hx.fillStyle='#3a4254'; rr(bx,byy,bw,10,5); hx.fill(); hx.fillStyle='#ff5a5a'; rr(bx,byy,Math.max(10,bw*clamp(bust/2.2,0,1)),10,5); hx.fill(); }
+    hx.fillStyle='#3a4254'; rr(bx,byy,bw,10,5); hx.fill(); hx.fillStyle='#ff5a5a'; rr(bx,byy,Math.max(10,bw*clamp(bust/3,0,1)),10,5); hx.fill(); }
   // mensaje
   if(msg){ hx.globalAlpha=clamp(Math.min(msg.t*4,(2.6-msg.t)*2),0,1); hx.font=(narrow?'800 15px':'800 22px')+' system-ui,sans-serif';
     const w=hx.measureText(msg.txt).width+30, mh=narrow?30:36; hx.fillStyle='rgba(20,22,30,.82)'; rr(VW/2-w/2,msgY,w,mh,10); hx.fill(); hx.fillStyle='#fff'; hx.fillText(msg.txt,VW/2,msgY+(narrow?7:6)); hx.globalAlpha=1; }
@@ -779,7 +799,7 @@ newWorld(12345);
 const bs=document.getElementById('btnStart'); bs.disabled=false; bs.textContent='¡A conducir!';
 requestAnimationFrame(frame);
 // acceso de solo lectura para pruebas automáticas
-window.__mm={get state(){return state;},get car(){return car;},get job(){return job;},get police(){return police;},get stars(){return stars;},get total(){return total;},get bust(){return bust;},get heat(){return heat;},get deliveries(){return deliveries;},get timeLeft(){return timeLeft;},get traffic(){return traffic;},get copsWrecked(){return copsWrecked;},
+window.__mm={get state(){return state;},get car(){return car;},get job(){return job;},get police(){return police;},get stars(){return stars;},get total(){return total;},get bust(){return bust;},get heat(){return heat;},get deliveries(){return deliveries;},get timeLeft(){return timeLeft;},get traffic(){return traffic;},get copsWrecked(){return copsWrecked;},get tut(){return tut;},get seenT(){return seenT;},
   setHeat:v=>{heat=v;},setTime:v=>{timeLeft=v;},renderer};
 }
 </script>
