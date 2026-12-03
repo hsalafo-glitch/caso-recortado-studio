@@ -27,18 +27,18 @@
   .stats{color:#c9cfdb;font-size:15px;margin-bottom:16px;line-height:1.6}
   .newrec{color:#5be37d;font-weight:800}
   .wallet{display:inline-block;margin:0 0 10px;padding:6px 14px;border-radius:999px;background:rgba(255,210,63,.14);color:#ffe28a;font-weight:800;font-size:15px}
-  .garage{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 8px;margin-bottom:14px;scroll-snap-type:x mandatory}
-  .carcard{flex:0 0 118px;scroll-snap-align:start;background:rgba(10,8,20,.5);border:2px solid rgba(255,255,255,.12);border-radius:14px;padding:8px 6px;cursor:pointer;color:#fff;font:inherit;text-align:center}
+  .garage{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:8px;padding:2px;margin-bottom:14px}
+  .carcard{background:rgba(10,8,20,.5);border:2px solid rgba(255,255,255,.12);border-radius:14px;padding:8px 6px;cursor:pointer;color:#fff;font:inherit;text-align:center}
   .carcard.sel{border-color:#ffd23f;box-shadow:0 0 16px rgba(255,210,63,.35)}
   .carcard.lock{opacity:.85}
   .carcard .sw{width:56px;height:22px;margin:2px auto 6px;border-radius:7px 12px 4px 4px;box-shadow:inset 0 -6px 0 rgba(0,0,0,.25)}
   .carcard .nm{font-weight:800;font-size:14px}
-  .carcard .st{font-size:13px;color:#c9cfdb;line-height:1.35;margin:4px 0}
+  .carcard .st{white-space:nowrap;font-size:13px;color:#c9cfdb;line-height:1.35;margin:4px 0}
   .carcard .pr{font-weight:800;font-size:14px;color:#ffd23f}
   .carcard .pr.ok{color:#5be37d}
   .how{margin-top:14px;text-align:left} .how summary{cursor:pointer;color:#ffb3d9;font-weight:800;font-size:15px;text-align:center;list-style:none;padding:6px}
   .how summary::-webkit-details-marker{display:none} .how .rules{margin:8px 0 0}
-  .bar{display:inline-block;width:46px;height:7px;border-radius:4px;background:rgba(255,255,255,.15);vertical-align:middle;margin-left:4px;overflow:hidden}
+  .bar{display:inline-block;width:40px;height:7px;border-radius:4px;background:rgba(255,255,255,.15);vertical-align:middle;margin-left:4px;overflow:hidden}
   .bar i{display:block;height:100%;background:linear-gradient(90deg,#ff8a3d,#ffd23f)}
   .unlock{color:#ffe28a;font-size:15px;margin:-6px 0 14px}
   #touch .tb{position:fixed;z-index:5;bottom:18px;width:74px;height:74px;border-radius:50%;background:rgba(30,20,50,.38);border:2px solid rgba(255,255,255,.5);display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:800;color:#fff}
@@ -439,7 +439,7 @@ function buildCity3D(){
   for(const gz of garages){ const g=new THREE.Group(); g.position.set(gz.x,0,gz.y);
     const ring=new THREE.Mesh(new THREE.TorusGeometry(44,2.5,8,48).rotateX(Math.PI/2),bas('#ff4fd8')); ring.position.y=1; g.add(ring);
     const pad=new THREE.Mesh(G.plane,new THREE.MeshBasicMaterial({color:'#ff4fd8',transparent:true,opacity:0.18,depthWrite:false})); pad.scale.set(84,1,84); pad.position.y=0.4; g.add(pad);
-    const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:TALLER_TEX,transparent:true,fog:false})); sp.scale.set(96,36,1); sp.position.y=70; g.add(sp); gz.sprite=sp; gz.pad=pad;
+    const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:TALLER_TEX,transparent:true,fog:false})); sp.scale.set(72,27,1); sp.position.y=80; g.add(sp); gz.sprite=sp; gz.pad=pad;
     addGlow(gz.x,60,gz.y,'#ff4fd8',1); grp.add(g); }
   scene.add(grp);
 }
@@ -881,7 +881,7 @@ function sync3D(dt){
   for(let i=nl;i<MAXCL;i++) clCol[i*3]=clCol[i*3+1]=clCol[i*3+2]=0;
   carLights.geometry.attributes.position.needsUpdate=true; carLights.geometry.attributes.color.needsUpdate=true;
   if(copNear&&cd<900&&state!=='menu'){ copLight.position.set(copNear.x,copNear.h+30,copNear.y); copLight.color.set(blink?0xff2a2a:0x2a5bff); copLight.intensity=2.2; } else copLight.intensity=0;
-  for(const g of garages) if(g.sprite){ const on=g.cd<=0; g.sprite.position.y=70+Math.sin(gameT*2+g.x)*4; g.sprite.material.opacity=on?1:0.35; g.pad.material.opacity=on?0.18+Math.sin(gameT*4)*0.06:0.06; }
+  for(const g of garages) if(g.sprite){ const on=g.cd<=0; const gd=Math.hypot(g.x-car.x,g.y-car.y); g.sprite.position.y=80+Math.sin(gameT*2+g.x)*4; g.sprite.material.opacity=(on?1:0.35)*clamp((gd-60)/200,0.12,1); g.pad.material.opacity=on?0.18+Math.sin(gameT*4)*0.06:0.06; }
   const cnt={cone:0,box:0,bin:0};
   for(const p of props){ const m=propMesh[p.type]; dummy.position.set(p.x,p.base+p.z,p.y); dummy.rotation.set(p.tilt,-p.a,0,'YXZ'); dummy.scale.set(1,1,1); dummy.updateMatrix(); m.setMatrixAt(cnt[p.type]++,dummy.matrix); }
   for(const k in propMesh){ propMesh[k].count=cnt[k]; propMesh[k].instanceMatrix.needsUpdate=true; }
