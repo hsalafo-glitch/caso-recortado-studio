@@ -177,7 +177,7 @@ const Rotulo: React.FC<{s: Spec; f: number}> = ({s, f}) => {
   </div>;
 };
 
-export const Auto: React.FC<{spec: Spec; dpr: number; slug: string}> = ({spec, dpr, slug}) => {
+export const Auto: React.FC<{spec: Spec; dpr: number; slug: string; mini?: boolean}> = ({spec, dpr, slug, mini}) => {
   const f = useCurrentFrame();
   const [listo, setListo] = useState(false);
   const [h] = useState(() => delayRender('fuente'));
@@ -194,8 +194,8 @@ export const Auto: React.FC<{spec: Spec; dpr: number; slug: string}> = ({spec, d
         </ThreeCanvas>
       </AbsoluteFill>
       <AbsoluteFill style={{background: 'radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(0,0,0,0.45) 100%)'}} />
-      <Rotulo s={spec} f={f} />
-      <Subtitulo s={spec} f={f} />
+      {!mini && <Rotulo s={spec} f={f} />}
+      {!mini && <Subtitulo s={spec} f={f} />}
       {slug && <Audio src={staticFile(`${slug}/mezcla.wav`)} />}
     </AbsoluteFill>
   );

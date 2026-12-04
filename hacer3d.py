@@ -176,9 +176,9 @@ def npx(args):
     subprocess.run(["npx", "remotion"] + args, cwd=PROY, check=True, stdout=subprocess.DEVNULL)
 
 
-def props(m, spec, dpr):
+def props(m, spec, dpr, mini=False):
     p = os.path.join(PROY, "public", m.SLUG, "props.json")
-    json.dump(dict(spec=spec, dpr=dpr, slug=m.SLUG), open(p, "w"), ensure_ascii=False); return p
+    json.dump(dict(spec=spec, dpr=dpr, slug=m.SLUG, mini=mini), open(p, "w"), ensure_ascii=False); return p
 
 
 def revisar(m, spec):
@@ -214,7 +214,7 @@ def miniatura(m, spec):
     pal = spec["palabras"]; w = [norm(x["w"]) for x in pal]; seq = [norm(t) for t in mi["en"].split()]
     i = next(k for k in range(len(w)) if w[k:k + len(seq)] == seq)
     f = pal[i]["f0"] + mi.get("mas", 6)
-    p = props(m, spec, 0.75); base = os.path.join(PROY, "out", "_mini.png")
+    p = props(m, spec, 0.75, True); base = os.path.join(PROY, "out", "_mini.png")
     npx(["still", "build", "Auto", base, f"--props={p}", f"--frame={f}"] + REMO)
     im = Image.open(base).convert("RGB"); d = ImageDraw.Draw(im, "RGBA")
     d.rectangle([0, 0, 1080, 1050], fill=(0, 0, 0, 120)); d.rectangle([0, 1380, 1080, 1920], fill=(0, 0, 0, 0))
